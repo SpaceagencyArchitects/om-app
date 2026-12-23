@@ -35,7 +35,7 @@ function pool(list,n,fn){
   var w=[];for(var k=0;k<n;k++)w.push(next());
   return Promise.all(w);
 }
-/* note headers: one "key: value" a line, lists and quoted strings written as JSON */
+/* page headers: one "key: value" a line, lists and quoted strings written as JSON */
 function parse(text){
   var meta={},body=text,m=/^---\n([\s\S]*?)\n---\n?/.exec(text);
   if(m){
@@ -56,7 +56,7 @@ function join(base,href){
   return out.join("/").normalize("NFC");
 }
 function folderOf(p){
-  var m=/^notes\/([^\/]+)\/[^\/]+\.md$/.exec(p);return m?m[1]:null;
+  var m=/^(principles|elements|appendix)\/[^\/]+\.md$/.exec(p);return m?m[1]:null;
 }
 function sync(status){
   if(!token())return Promise.reject(new Error("No token."));
@@ -64,7 +64,7 @@ function sync(status){
   status("Checking GitHub…");
   return get("meta","snap").then(function(s){old=s;return api("/commits/"+BRANCH)}).then(function(c){
     head=c;
-    if(old&&old.sha===c.sha)return {snap:old,changed:false};
+    if(old&&old.v===2&&old.sha===c.sha)return {snap:old,changed:false};
     return api("/git/trees/"+c.commit.tree.sha+"?recursive=1").then(function(t){
       if(t.truncated)throw new Error("The repository listing was cut short, so nothing was changed.");
       t.tree.forEach(function(e){
@@ -75,7 +75,7 @@ function sync(status){
       return op("blobs","readonly",function(o){return o.getAllKeys()});
     }).then(function(keys){
       have=new Set(keys);
-      return download(wanted.map(function(p){return tree[p]}),status,"notes");
+      return download(wanted.map(function(p){return tree[p]}),status,"pages");
     }).then(function(){
       wanted.sort();
       return Promise.all(wanted.map(function(p){
@@ -84,7 +84,7 @@ function sync(status){
     }).then(function(items){
       var imgs=Object.keys(images).map(function(p){return images[p]});
       return download(imgs,status,"images").then(function(){
-        var snap={sha:head.sha,items:items,images:images,date:"Notes as of "+new Date(head.commit.committer.date).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})};
+        var snap={v:2,sha:head.sha,items:items,images:images,date:"Manual as of "+new Date(head.commit.committer.date).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})};
         var keep=new Set(wanted.map(function(p){return tree[p]}).concat(imgs));
         return put("meta","snap",snap).then(function(){
           return op("blobs","readwrite",function(o){o.getAllKeys().onsuccess=function(ev){ev.target.result.forEach(function(k){if(!keep.has(k))o.delete(k)})}});
@@ -110,10 +110,13 @@ function sync(status){
       images[rel]=tree[rel];
       return "!["+alt+"](images:"+tree[rel]+"."+type[1].toLowerCase()+")";
     });
-    var id=h.id||(/OM-\d{4}/.exec(p)||[""])[0];
-    return {f:f,p:p,id:id,t:h.title||p.split("/").pop().slice(0,-3),ty:h.type||"",st:h.status||"",up:h.updated||"",sum:h.summary||"",
-      tg:list(h.series).filter(function(x){return x!=="all"}),al:[id].concat(list(h.aliases),list(h.keys),h.natspec?[String(h.natspec)]:[]),
-      rel:list(h.related).concat(list(h.replaces)),b:body.replace(/\s+$/,"")+"\n"};
+    var id=h.id||p.split("/").pop().slice(0,-3),series=[];
+    if(f==="elements"){
+      var where=/## Where it goes\n([\s\S]*?)(\n## |$)/.exec(body);
+      if(where)series=Array.from(new Set(where[1].match(/\bA\d\d\b/g)||[])).sort();
+    }
+    return {f:f,p:p,id:id,n:+h.order||0,t:h.title||id,ty:f,st:h.status||"",up:h.updated||"",sum:h.summary||"",
+      tg:series,al:[id].concat(list(h.aliases),list(h.keys)),rel:[],b:body.replace(/\s+$/,"")+"\n"};
   }
 }
 var MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif"};

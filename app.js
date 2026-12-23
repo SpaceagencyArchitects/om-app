@@ -1,6 +1,6 @@
 (function(){
-var KIND={"series":"Layout series","maps":"Where things go","00-planning":"00 Planning","01-general":"01 General","02-site":"02 Site","03-structure":"03 Structure","04-enclosure":"04 Enclosure","05-interior":"05 Interior","06-finish":"06 Finish","07-mechanical":"07 Mechanical","08-hydraulic":"08 Hydraulic","09-electrical":"09 Electrical","10-fire":"10 Fire","archicad":"ArchiCAD","practice":"Practice"};
-var ORDER=["maps","series","00-planning","01-general","02-site","03-structure","04-enclosure","05-interior","06-finish","07-mechanical","08-hydraulic","09-electrical","10-fire","archicad","practice"];
+var KIND={principles:"Principles",elements:"Elements",appendix:"Appendix"};
+var ORDER=["principles","elements","appendix"];
 var TABS=[["all","All"]].concat(ORDER.map(function(f){return [f,KIND[f]]}));
 var items=[],byPath={},back={},fwd={},state={tab:"all",q:"",tag:null},cur=null;
 var $=function(id){return document.getElementById(id)};
@@ -15,11 +15,11 @@ function resolve(from,href){
   return out.join("/");
 }
 function hasTag(it,t){return it.tg.some(function(x){return x===t||x.indexOf(t+"/")===0})}
-function label(it){return it.id||KIND[it.f]}
+function label(it){return (KIND[it.f]||"")+(it.f==="principles"?" "+it.n:"")}
 function retired(it){return it.st==="retired"}
 function flag(it){return it.st==="draft"?" · Draft":retired(it)?" · Retired":""}
 function counts(){var c={all:0};items.forEach(function(it){if(retired(it))return;c.all++;c[it.f]=(c[it.f]||0)+1});return c}
-function order(a,b){return a.id<b.id?-1:a.id>b.id?1:0}
+function order(a,b){return ORDER.indexOf(a.f)-ORDER.indexOf(b.f)||a.n-b.n||a.t.localeCompare(b.t)}
 function matches(it,toks){
   var hay=(it.t+" "+it.al.join(" ")+" "+it.tg.join(" ")+" "+it.sum).toLowerCase(),body=it.b.toLowerCase(),score=0;
   for(var i=0;i<toks.length;i++){
@@ -85,8 +85,8 @@ function tick(nodes,edges,al){
 }
 function layout(nodes,edges){seed(nodes);for(var it=0;it<300;it++)tick(nodes,edges,1-it/300)}
 //GRAPH-PURE-END
-var GKIND={map:["var(--g-hub)","Map"],series:["var(--g-src)","Series"],other:["var(--g-note)","Rule"]};
-function gcol(it){return (GKIND[it.ty]||GKIND.other)[0]}
+var GKIND={principles:["var(--g-hub)","Principle"],elements:["var(--g-note)","Element"],appendix:["var(--g-src)","Appendix"]};
+function gcol(it){return (GKIND[it.f]||GKIND.elements)[0]}
 var RM=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var vb=null,sim=null,pan=null,drag=null,moved=false,touches={},pinch=null;
 function stopSim(){if(sim&&sim.raf)cancelAnimationFrame(sim.raf);sim=null;vb=null;pan=null;drag=null;pinch=null}
@@ -129,12 +129,12 @@ function showGraph(it){
       +'<circle r="'+r.toFixed(1)+'" fill="'+gcol(n.it)+'"/><text x="'+(r+4).toFixed(1)+'" y="4">'+esc(t)+'</text></g>';
   }).join("");
   var dbtn=[1,2,3].map(function(d){return '<button type="button" class="btn" data-depth="'+d+'" aria-pressed="'+(depth===d)+'">'+d+'</button>'}).join("");
-  $("main").innerHTML='<div class="graphwrap"><div class="ghead"><a class="btn" href="#'+hashOf(it)+'">← Note</a>'
+  $("main").innerHTML='<div class="graphwrap"><div class="ghead"><a class="btn" href="#'+hashOf(it)+'">← Page</a>'
     +'<h1>Graph: '+esc(it.t)+'</h1>'
-    +'<div class="grp" role="group" aria-label="Steps from this note"><span class="msg">Steps</span>'+dbtn+'</div>'
+    +'<div class="grp" role="group" aria-label="Steps from this page"><span class="msg">Steps</span>'+dbtn+'</div>'
     +'<div class="grp" role="group" aria-label="Zoom"><button type="button" class="btn" data-zoom="0">Reset</button></div></div>'
     +'<svg class="gsvg" id="gsvg" role="group" aria-label="Link graph around '+esc(it.t)+'">'+lines+dots+'</svg>'
-    +'<div class="legend">'+Object.keys(GKIND).map(function(k){return '<span><i style="background:'+GKIND[k][0]+'"></i>'+GKIND[k][1]+'</span>'}).join("")+'<span>'+g.nodes.length+' notes shown'+(g.capped?" (capped at 90; closest first)":"")+(g.nodes.length===1?". No links to or from this note yet.":". Pinch or scroll to zoom. Drag a dot to pull on its links, tap one to centre on it.")+'</span></div></div>';
+    +'<div class="legend">'+Object.keys(GKIND).map(function(k){return '<span><i style="background:'+GKIND[k][0]+'"></i>'+GKIND[k][1]+'</span>'}).join("")+'<span>'+g.nodes.length+' pages shown'+(g.capped?" (capped at 90; closest first)":"")+(g.nodes.length===1?". No links to or from this page yet.":". Pinch or scroll to zoom. Drag a dot to pull on its links, tap one to centre on it.")+'</span></div></div>';
   var svg=$("gsvg");
   sim={nodes:g.nodes,edges:g.edges,svg:svg,lEls:[].slice.call(svg.querySelectorAll("line")),gEls:[].slice.call(svg.querySelectorAll(".gn")),raf:0,al:0,n:0,drag:false};
   draw();applyVb();
@@ -229,13 +229,16 @@ function renderTags(){
 function preview(it){return it.sum}
 var thumbs={};
 function thumbUrl(k){return thumbs[k]||(thumbs[k]=ZK.blob(k).then(function(b){return b?URL.createObjectURL(b):""}))}
-function rowsHtml(rows,toks){
+function rowsHtml(rows,toks,heads){
+  var last="";
   return rows.map(function(r){
-    var it=r.it,sn=toks.length&&it.t.toLowerCase().indexOf(toks[0])<0?snippet(it,toks[0]):"",m=/\]\(images:([^)]+)\)/.exec(it.b);
-    return '<button type="button" class="row" data-h="'+hashOf(it)+'"'+(cur===it?' aria-current="true"':"")+'>'
+    var it=r.it,h="";
+    if(heads&&it.f!==last){last=it.f;h='<h2 class="sec">'+KIND[it.f]+'</h2>'}
+    var sn=toks.length&&it.t.toLowerCase().indexOf(toks[0])<0?snippet(it,toks[0]):"",m=/\]\(images:([^)]+)\)/.exec(it.b);
+    return h+'<button type="button" class="row" data-h="'+hashOf(it)+'"'+(cur===it?' aria-current="true"':"")+'>'
       +'<span class="t">'+esc(it.t)+'</span><span class="s">'+esc(sn||preview(it))+'</span>'
       +(m?'<img class="thumb" alt="" data-thumb="'+esc(m[1])+'">':"")
-      +'<span class="k">'+esc(it.id+flag(it))+'</span></button>';
+      +'<span class="k">'+esc(label(it)+flag(it))+'</span></button>';
   }).join("");
 }
 function fillThumbs(el){el.querySelectorAll("img[data-thumb]").forEach(function(i){thumbUrl(i.dataset.thumb).then(function(u){if(u)i.src=u;else i.remove()})})}
@@ -253,7 +256,7 @@ function renderList(){
   if(state.tab==="all"&&!state.tag)name="Office Manual";
   $("viewName").textContent=name;
   $("count").textContent=plural(rows.length);
-  $("list").innerHTML=rows.length?rowsHtml(rows,[]):'<div class="empty">Nothing here.</div>';
+  $("list").innerHTML=rows.length?rowsHtml(rows,[],state.tab==="all"&&!state.tag):'<div class="empty">Nothing here.</div>';
   fillThumbs($("list"));
 }
 function renderResults(){
@@ -281,14 +284,13 @@ function toList(){
 var IMG=/\.(jpe?g|png|webp|gif)$/i,urls=[];
 function prep(md){
   return md.replace(/!\[([^\]]*)\]\((?!images:|https?:)[^)]*\)/g,function(m,c){return "<span class=\"img\">[image"+(c?": "+esc(c):"")+" not shown]</span>"})
-           .replace(/\[\[([^\]]+)\]\]/g,'<span class="ghost" title="No note yet">$1</span>');
+           .replace(/\[\[([^\]]+)\]\]/g,'<span class="ghost" title="No page yet">$1</span>');
 }
 function show(it){
   cur=it;
   var tags=it.tg.map(function(t){return '<button type="button" class="chip" data-tag="'+esc(t)+'">'+esc(t)+'</button>'}).join("");
-  var ask=it.id?it.id+" "+it.t:it.t;
   var html='<article class="note"><a class="btn back" href="#">← List</a>'
-   +'<div class="kicker">'+esc(it.id+" · "+KIND[it.f]+flag(it))+'</div>'
+   +'<div class="kicker">'+esc(label(it)+flag(it))+'</div>'
    +'<h1 class="title">'+esc(it.t)+'</h1>'
    +(tags?'<div class="chips">'+tags+'</div>':"")
    +(it.st==="draft"?'<p class="flag">Draft: not yet agreed.</p>':retired(it)?'<p class="flag">Retired: no longer used.</p>':"")
@@ -320,9 +322,9 @@ function show(it){
   if(bl.length){
     bl.sort(function(a,b){return a.t.localeCompare(b.t,"en",{numeric:true})});
     $("links").innerHTML='<section class="links"><h2>Linked from '+bl.length+'</h2><ul>'+bl.map(function(s){
-      return '<li><a href="#'+hashOf(s)+'"><span class="k">'+esc(s.id||KIND[s.f])+'</span>'+esc(s.t)+'</a></li>'}).join("")+'</ul></section>';
+      return '<li><a href="#'+hashOf(s)+'"><span class="k">'+esc(label(s))+'</span>'+esc(s.t)+'</a></li>'}).join("")+'</ul></section>';
   }
-  $("reviewBtn").onclick=function(){copy('Using the spA Office Manual (spa-manual), about '+it.id+' '+it.t+': ')};
+  $("reviewBtn").onclick=function(){copy('Using the spA Office Manual (spa-manual), about the page "'+it.t+'": ')};
   $("pathBtn").onclick=function(){copy(location.origin+location.pathname+"#"+it.id)};
   $("app").classList.add("reading");
   $("main").scrollTop=0;
@@ -351,12 +353,12 @@ function route(){
     h="";
   }
   if(h)it=items.find(function(x){return hashOf(x)===h})||null;
-  if(!it&&!h&&window.matchMedia("(min-width:821px)").matches)it=items.find(function(x){return x.id==="OM-0001"})||null;
+  if(!it&&!h&&window.matchMedia("(min-width:821px)").matches)it=items.find(function(x){return x.id==="where-information-goes"})||null;
   if(it){show(it)}
   else{
     cur=null;renderList();
     $("app").classList.remove("reading");
-    $("main").innerHTML='<div class="note"><p class="msg">Pick a note from the list.</p></div>';
+    $("main").innerHTML='<div class="note"><p class="msg">Pick a page from the list.</p></div>';
   }
 }
 function init(data){
@@ -421,7 +423,7 @@ function refresh(){
 }
 $("updBtn").onclick=refresh;
 $("outBtn").onclick=function(){
-  if(!confirm("Remove the token and all downloaded notes from this device?"))return;
+  if(!confirm("Remove the token and the downloaded manual from this device?"))return;
   ZK.wipe().then(function(){location.hash="";location.reload()});
 };
 $("setup").addEventListener("submit",function(e){
@@ -431,7 +433,7 @@ $("setup").addEventListener("submit",function(e){
 });
 if(navigator.serviceWorker)navigator.serviceWorker.register("sw.js");
 ZK.snapshot().then(function(s){
-  if(s){load(s);status(navigator.onLine?"":"Offline");if(navigator.onLine&&ZK.token())refresh()}
+  if(s&&s.v===2){load(s);status(navigator.onLine?"":"Offline");if(navigator.onLine&&ZK.token())refresh()}
   else{screen(false);if(ZK.token())refresh()}
 }).catch(function(e){screen(false);status("Storage is unavailable: "+e.message)});
 })();

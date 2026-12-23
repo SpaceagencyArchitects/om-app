@@ -1,6 +1,6 @@
 # om-app
 
-Read-only, offline reader for the spA Office Manual (Home Screen web app). App code only: no notes and no tokens belong in this repository.
+Read-only, offline reader for the spA Office Manual (Home Screen web app). App code only: no manual content and no tokens belong in this repository.
 
 Served by GitHub Pages from `main`. When any app file changes, bump the cache name in `sw.js`.
 

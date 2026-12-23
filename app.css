@@ -153,3 +153,4 @@ body{font-family:"KMR Waldenburg Buch Halbschmal",var(--ui)}
 .note h1.title,.body{font-family:"KMR Waldenburg Buch Halbschmal",var(--ui)}
 .flag{font-size:14px;border:1px solid var(--ink);border-radius:6px;padding:6px 10px}
 .body{font-size:17px}
+.sec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:18px 16px 4px}
