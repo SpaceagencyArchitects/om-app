@@ -64,7 +64,7 @@ function sync(status){
   status("Checking GitHub…");
   return get("meta","snap").then(function(s){old=s;return api("/commits/"+BRANCH)}).then(function(c){
     head=c;
-    if(old&&old.v===2&&old.sha===c.sha)return {snap:old,changed:false};
+    if(old&&old.v===3&&old.sha===c.sha)return {snap:old,changed:false};
     return api("/git/trees/"+c.commit.tree.sha+"?recursive=1").then(function(t){
       if(t.truncated)throw new Error("The repository listing was cut short, so nothing was changed.");
       t.tree.forEach(function(e){
@@ -84,7 +84,7 @@ function sync(status){
     }).then(function(items){
       var imgs=Object.keys(images).map(function(p){return images[p]});
       return download(imgs,status,"images").then(function(){
-        var snap={v:2,sha:head.sha,items:items,images:images,date:"Manual as of "+new Date(head.commit.committer.date).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})};
+        var snap={v:3,sha:head.sha,items:items,images:images,date:"Manual as of "+new Date(head.commit.committer.date).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})};
         var keep=new Set(wanted.map(function(p){return tree[p]}).concat(imgs));
         return put("meta","snap",snap).then(function(){
           return op("blobs","readwrite",function(o){o.getAllKeys().onsuccess=function(ev){ev.target.result.forEach(function(k){if(!keep.has(k))o.delete(k)})}});
@@ -115,7 +115,7 @@ function sync(status){
       var where=/## Where it goes\n([\s\S]*?)(\n## |$)/.exec(body);
       if(where)series=Array.from(new Set(where[1].match(/\bA\d\d\b/g)||[])).sort();
     }
-    return {f:f,p:p,id:id,n:+h.order||0,t:h.title||id,ty:f,st:h.status||"",up:h.updated||"",sum:h.summary||"",
+    return {f:f,p:p,id:id,n:+h.order||0,g:h.group||"",t:h.title||id,ty:f,st:h.status||"",up:h.updated||"",sum:h.summary||"",
       tg:series,al:[id].concat(list(h.aliases),list(h.keys)),rel:[],b:body.replace(/\s+$/,"")+"\n"};
   }
 }

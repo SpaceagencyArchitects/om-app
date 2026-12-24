@@ -1,8 +1,9 @@
 (function(){
-var KIND={principles:"Principles",elements:"Elements",appendix:"Appendix"};
+var KIND={principles:"How we document",elements:"Elements",appendix:"Look up"};
 var ORDER=["principles","elements","appendix"];
-var TABS=[["all","All"]].concat(ORDER.map(function(f){return [f,KIND[f]]}));
-var items=[],byPath={},back={},fwd={},state={tab:"all",q:"",tag:null},cur=null;
+var GROUPS=["Envelope","Interiors","Services","Site and signage"];
+var LOOKUP=["code-lists","glossary"];
+var items=[],byPath={},back={},fwd={},state={q:""},cur=null,listTop=0;
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function hashOf(it){return it.id||"x"+it.i}
@@ -14,11 +15,9 @@ function resolve(from,href){
   h.split("/").forEach(function(s){if(s==="..")out.pop();else if(s&&s!==".")out.push(s)});
   return out.join("/");
 }
-function hasTag(it,t){return it.tg.some(function(x){return x===t||x.indexOf(t+"/")===0})}
 function label(it){return (KIND[it.f]||"")+(it.f==="principles"?" "+it.n:"")}
 function retired(it){return it.st==="retired"}
 function flag(it){return it.st==="draft"?" · Draft":retired(it)?" · Retired":""}
-function counts(){var c={all:0};items.forEach(function(it){if(retired(it))return;c.all++;c[it.f]=(c[it.f]||0)+1});return c}
 function order(a,b){return ORDER.indexOf(a.f)-ORDER.indexOf(b.f)||a.n-b.n||a.t.localeCompare(b.t)}
 function matches(it,toks){
   var hay=(it.t+" "+it.al.join(" ")+" "+it.tg.join(" ")+" "+it.sum).toLowerCase(),body=it.b.toLowerCase(),score=0;
@@ -38,92 +37,81 @@ function snippet(it,tok){
   var s=Math.max(0,i-50);
   return (s?"… ":"")+b.slice(s,s+130).trim();
 }
-function renderTabs(){
-  var c=counts();
-  $("tabs").innerHTML=TABS.map(function(t){
-    if(t[0]!=="all"&&!c[t[0]])return "";
-    return '<button type="button" data-tab="'+t[0]+'" aria-pressed="'+(!state.tag&&state.tab===t[0])+'"><span>'+t[1]+'</span><span class="n">'+(c[t[0]]||0)+'</span></button>';
-  }).join("");
-}
-function renderTags(){
-  var c={};
-  items.forEach(function(it){if(!retired(it))it.tg.forEach(function(t){c[t]=(c[t]||0)+1})});
-  $("tagList").innerHTML=Object.keys(c).sort().map(function(t){
-    return '<button type="button" data-tag="'+esc(t)+'" aria-pressed="'+(state.tag===t)+'"><span>'+esc(t)+'</span><span class="n">'+c[t]+'</span></button>';
-  }).join("");
-}
-function preview(it){return it.sum}
 var thumbs={};
 function thumbUrl(k){return thumbs[k]||(thumbs[k]=ZK.blob(k).then(function(b){return b?URL.createObjectURL(b):""}))}
-function rowsHtml(rows,toks,heads){
-  var last="";
+function rowsHtml(rows,toks){
   return rows.map(function(r){
-    var it=r.it,h="";
-    if(heads&&it.f!==last){last=it.f;h='<h2 class="sec">'+KIND[it.f]+'</h2>'}
+    var it=r.it;
     var sn=toks.length&&it.t.toLowerCase().indexOf(toks[0])<0?snippet(it,toks[0]):"",m=/\]\(images:([^)]+)\)/.exec(it.b);
-    return h+'<button type="button" class="row" data-h="'+hashOf(it)+'"'+(cur===it?' aria-current="true"':"")+'>'
-      +'<span class="t">'+esc(it.t)+'</span><span class="s">'+esc(sn||preview(it))+'</span>'
+    return '<button type="button" class="row" data-h="'+hashOf(it)+'">'
+      +'<span class="t">'+esc(it.t)+'</span><span class="s">'+esc(sn||it.sum)+'</span>'
       +(m?'<img class="thumb" alt="" data-thumb="'+esc(m[1])+'">':"")
       +'<span class="k">'+esc(label(it)+flag(it))+'</span></button>';
   }).join("");
 }
 function fillThumbs(el){el.querySelectorAll("img[data-thumb]").forEach(function(i){thumbUrl(i.dataset.thumb).then(function(u){if(u)i.src=u;else i.remove()})})}
 function plural(n){return n+(n===1?" item":" items")}
-function renderList(){
-  var rows=[];
-  items.forEach(function(it){
-    if(retired(it))return;
-    if(state.tab!=="all"&&it.f!==state.tab)return;
-    if(state.tag&&!hasTag(it,state.tag))return;
-    rows.push({it:it});
+function entry(it,cls,num){
+  return '<button type="button" class="'+cls+'" data-h="'+hashOf(it)+'">'+(num?'<span class="num">'+it.n+'</span>':"")+'<span>'+esc(it.t)+(it.st==="draft"?" · Draft":"")+'</span></button>';
+}
+function tiles(list){return '<div class="grid">'+list.map(function(it){return entry(it,"tile")}).join("")+'</div>'}
+function section(f){return items.filter(function(it){return it.f===f&&!retired(it)}).sort(order)}
+function renderContents(){
+  var p=section("principles"),el=section("elements"),look=section("appendix"),html="";
+  function first(it){var i=LOOKUP.indexOf(it.id);return i<0?LOOKUP.length:i}
+  look.sort(function(a,b){return first(a)-first(b)||order(a,b)});
+  if(p.length)html+='<h2 class="sec">'+KIND.principles+'</h2><div class="steps">'+p.map(function(it){return entry(it,"step",true)}).join("")+'</div>';
+  if(el.length){
+    html+='<h2 class="sec">'+KIND.elements+'</h2>';
+    GROUPS.concat("").forEach(function(g){
+      var list=el.filter(function(it){return g?it.g===g:GROUPS.indexOf(it.g)<0});
+      if(list.length)html+='<h3 class="sub">'+(g||"Other")+'</h3>'+tiles(list);
+    });
+  }
+  if(look.length)html+='<h2 class="sec">'+KIND.appendix+'</h2>'+tiles(look);
+  $("contents").innerHTML=html||'<div class="empty">Nothing here.</div>';
+  mark();
+}
+function mark(){
+  $("contents").querySelectorAll("[data-h]").forEach(function(b){
+    if(cur&&b.dataset.h===hashOf(cur))b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");
   });
-  rows.sort(function(a,b){return order(a.it,b.it)});
-  var name=state.tag?state.tag:state.tab==="all"?"Office Manual":TABS.filter(function(t){return t[0]===state.tab})[0][1];
-  if(state.tab==="all"&&!state.tag)name="Office Manual";
-  $("viewName").textContent=name;
-  $("count").textContent=plural(rows.length);
-  $("list").innerHTML=rows.length?rowsHtml(rows,[],state.tab==="all"&&!state.tag):'<div class="empty">Nothing here.</div>';
-  fillThumbs($("list"));
 }
 function renderResults(){
   var toks=state.q.toLowerCase().split(/\s+/).filter(Boolean),rows=[];
   if(toks.length)items.forEach(function(it){var sc=matches(it,toks);if(sc)rows.push({it:it,sc:sc})});
   rows.sort(function(a,b){return b.sc-a.sc||order(a.it,b.it)});
   $("scount").textContent=toks.length?plural(rows.length):"";
-  $("results").innerHTML=rows.length?rowsHtml(rows,toks):'<div class="empty">'+(toks.length?"Nothing matches. Try fewer words.":"Titles, tags and text.")+'</div>';
+  $("results").innerHTML=rows.length?rowsHtml(rows,toks):'<div class="empty">'+(toks.length?"Nothing matches. Try fewer words.":"Titles and text.")+'</div>';
   $("results").scrollTop=0;
   fillThumbs($("results"));
-}
-function drawer(open){
-  $("drawer").classList.toggle("open",open);$("drawer").inert=!open;$("scrim").hidden=!open;
-  $("menuBtn").setAttribute("aria-expanded",open);
 }
 function search(open){
   $("search").hidden=!open;$("app").inert=open;
   if(open){renderResults();$("q").focus();$("q").select()}
 }
-function toList(){
-  drawer(false);renderTabs();renderTags();
-  if(location.hash)location.hash="";
-  $("app").classList.remove("reading");renderList();$("list").scrollTop=0;
-}
-var IMG=/\.(jpe?g|png|webp|gif)$/i,urls=[];
+var urls=[];
 function prep(md){
   return md.replace(/!\[([^\]]*)\]\((?!images:|https?:)[^)]*\)/g,function(m,c){return "<span class=\"img\">[image"+(c?": "+esc(c):"")+" not shown]</span>"})
            .replace(/\[\[([^\]]+)\]\]/g,'<span class="ghost" title="No page yet">$1</span>');
 }
 function show(it){
+  if(!$("app").classList.contains("reading"))listTop=$("list").scrollTop;
   cur=it;
-  var tags=it.tg.map(function(t){return '<button type="button" class="chip" data-tag="'+esc(t)+'">'+esc(t)+'</button>'}).join("");
-  var html='<article class="note"><a class="btn back" href="#">← List</a>'
+  var p=section("principles"),at=p.indexOf(it),pager="";
+  if(at>-1){
+    var prev=p[at-1],next=p[at+1];
+    function step(o,c,k){return o?'<a class="'+c+'" href="#'+hashOf(o)+'"><span class="k">'+k+'</span>'+esc(o.t)+'</a>':""}
+    pager='<nav class="pager" aria-label="Previous and next">'+step(prev,"prev","← Previous")+step(next,"next","Next →")+'</nav>';
+  }
+  var html='<article class="note"><a class="btn back" href="#">← Contents</a>'
    +'<div class="kicker">'+esc(label(it)+flag(it))+'</div>'
    +'<h1 class="title">'+esc(it.t)+'</h1>'
-   +(tags?'<div class="chips">'+tags+'</div>':"")
    +(it.st==="draft"?'<p class="flag">Draft: not yet agreed.</p>':retired(it)?'<p class="flag">Retired: no longer used.</p>':"")
    +'<div class="tools">'+ibtn("reviewBtn","Copy Claude prompt",ASK)+''
    +''+ibtn("pathBtn","Share link",SHARE)+'<span class="msg" id="msg" role="status"></span></div>'
    +(it.up?'<div class="path">Updated '+esc(it.up)+'</div>':"")+'<div id="fb"></div>'
-   +'<div class="body" id="body"></div><div id="links"></div></article>';
+   +'<div class="body" id="body"></div>'+pager+'<div id="links"></div></article>';
   $("main").innerHTML=html;
   var body=$("body");
   urls.forEach(URL.revokeObjectURL);urls=[];
@@ -158,9 +146,7 @@ function show(it){
   };
   $("app").classList.add("reading");
   $("main").scrollTop=0;
-  renderList();
-  var c=document.querySelector('.row[aria-current="true"]');
-  if(c&&c.scrollIntoView)c.scrollIntoView({block:"nearest"});
+  mark();
 }
 /* icon buttons */
 var ASK="M4 5h16v11H11l-5 4v-4H4zM12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z";
@@ -185,9 +171,10 @@ function route(){
   if(!it&&!h&&window.matchMedia("(min-width:821px)").matches)it=items.find(function(x){return x.id==="where-information-goes"})||null;
   if(it){show(it)}
   else{
-    cur=null;renderList();
+    cur=null;mark();
     $("app").classList.remove("reading");
-    $("main").innerHTML='<div class="note"><p class="msg">Pick a page from the list.</p></div>';
+    $("list").scrollTop=listTop;
+    $("main").innerHTML='<div class="note"><p class="msg">Pick a page from the contents.</p></div>';
   }
 }
 function init(data){
@@ -210,27 +197,24 @@ function init(data){
     var o=byId[r];if(!o||o===it||(fwd[it.p]||[]).indexOf(o)>-1)return;
     (back[o.p]=back[o.p]||[]).push(it);(fwd[it.p]=fwd[it.p]||[]).push(o);
   })});
-  renderTabs();renderTags();
+  renderContents();
   route();
 }
 document.addEventListener("click",function(e){
-  var t=e.target.closest("[data-tab],[data-tag],[data-clear],[data-h]");
+  var t=e.target.closest("[data-h]");
   if(!t)return;
-  if(t.dataset.tab){state.tab=t.dataset.tab;state.tag=null;toList()}
-  else if(t.dataset.tag){state.tag=t.dataset.tag;state.tab="all";toList()}
-  else if(t.dataset.h){search(false);if(location.hash==="#"+t.dataset.h)$("app").classList.add("reading");else location.hash=t.dataset.h}
+  search(false);
+  if(location.hash==="#"+t.dataset.h)$("app").classList.add("reading");else location.hash=t.dataset.h;
 });
 var timer;
 $("q").addEventListener("input",function(e){clearTimeout(timer);timer=setTimeout(function(){state.q=e.target.value;renderResults()},120)});
 document.addEventListener("keydown",function(e){
-  if(e.key==="Escape"){drawer(false);search(false)}
-  if(e.key==="/"&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();drawer(false);search(true)}
+  if(e.key==="Escape"){search(false)}
+  if(e.key==="/"&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();search(true)}
 });
 window.addEventListener("hashchange",function(){if(items.length)route()});
 var busy=false;
 function status(t){$("status").textContent=t;$("setupMsg").textContent=t;var quiet=!t||/^(Updated|Up to date)$/.test(t);$("notice").hidden=quiet;$("notice").textContent=quiet?"":t}
-$("menuBtn").onclick=function(){drawer(true)};
-$("scrim").onclick=function(){drawer(false)};
 $("searchBtn").onclick=function(){search(true)};
 $("cancelBtn").onclick=function(){search(false)};
 function screen(signedIn){$("app").hidden=!signedIn;$("setup").hidden=signedIn}
@@ -258,7 +242,7 @@ $("setup").addEventListener("submit",function(e){
 });
 if(navigator.serviceWorker)navigator.serviceWorker.register("sw.js");
 ZK.snapshot().then(function(s){
-  if(s&&s.v===2){load(s);status(navigator.onLine?"":"Offline");if(navigator.onLine&&ZK.token())refresh()}
+  if(s&&s.v===3){load(s);status(navigator.onLine?"":"Offline");if(navigator.onLine&&ZK.token())refresh()}
   else{screen(false);if(ZK.token())refresh()}
 }).catch(function(e){screen(false);status("Storage is unavailable: "+e.message)});
 })();
