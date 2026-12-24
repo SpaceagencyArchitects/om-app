@@ -294,8 +294,8 @@ function show(it){
    +'<h1 class="title">'+esc(it.t)+'</h1>'
    +(tags?'<div class="chips">'+tags+'</div>':"")
    +(it.st==="draft"?'<p class="flag">Draft: not yet agreed.</p>':retired(it)?'<p class="flag">Retired: no longer used.</p>':"")
-   +'<div class="tools"><button type="button" class="btn primary" id="reviewBtn">Copy Claude prompt</button>'
-   +'<a class="btn" href="#g-'+hashOf(it)+'">Graph view</a><button type="button" class="btn" id="pathBtn">Copy link</button><span class="msg" id="msg" role="status"></span></div>'
+   +'<div class="tools">'+ibtn("reviewBtn","Copy Claude prompt",ASK)+''
+   +'<a class="btn ic" href="#g-'+hashOf(it)+'" aria-label="Graph view" title="Graph view">'+svg(GRAPH)+'</a>'+ibtn("pathBtn","Share link",SHARE)+'<span class="msg" id="msg" role="status"></span></div>'
    +(it.up?'<div class="path">Updated '+esc(it.up)+'</div>':"")+'<div id="fb"></div>'
    +'<div class="body" id="body"></div><div id="links"></div></article>';
   $("main").innerHTML=html;
@@ -325,13 +325,23 @@ function show(it){
       return '<li><a href="#'+hashOf(s)+'"><span class="k">'+esc(label(s))+'</span>'+esc(s.t)+'</a></li>'}).join("")+'</ul></section>';
   }
   $("reviewBtn").onclick=function(){copy('Using the spA Office Manual (spa-manual), about the page "'+it.t+'": ')};
-  $("pathBtn").onclick=function(){copy(location.origin+location.pathname+"#"+it.id)};
+  $("pathBtn").onclick=function(){
+    var url=location.origin+location.pathname+"#"+hashOf(it);
+    if(!navigator.share)return copy(url);
+    navigator.share({title:it.t,url:url}).catch(function(e){if(e.name!=="AbortError")copy(url)});
+  };
   $("app").classList.add("reading");
   $("main").scrollTop=0;
   renderList();
   var c=document.querySelector('.row[aria-current="true"]');
   if(c&&c.scrollIntoView)c.scrollIntoView({block:"nearest"});
 }
+/* icon buttons */
+var ASK="M4 5h16v11H11l-5 4v-4H4zM12 7.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z";
+var SHARE="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2";
+var GRAPH="M6 8a2 2 0 1 0 0-4a2 2 0 1 0 0 4M18 11a2 2 0 1 0 0-4a2 2 0 1 0 0 4M10 21a2 2 0 1 0 0-4a2 2 0 1 0 0 4M7.8 6.6l8.3 1.9M6.4 8l3 9M16.8 10.6L11.2 17.4";
+function svg(p){return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+p+'"/></svg>'}
+function ibtn(id,label,p){return '<button type="button" class="btn ic" id="'+id+'" aria-label="'+label+'" title="'+label+'">'+svg(p)+'</button>'}
 function copy(text){
   var msg=$("msg"),fb=$("fb");
   function fail(){
