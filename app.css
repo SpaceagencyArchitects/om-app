@@ -90,24 +90,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:15px;
 
 
 a.btn{text-decoration:none;display:inline-block}
-.graphwrap{display:flex;flex-direction:column;height:100%;min-height:420px}
-.ghead{padding:12px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border-bottom:1px solid var(--line);background:var(--bg)}
-.ghead h1{font-size:16px;margin:0;font-weight:600;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
-.ghead .grp{display:flex;gap:4px;align-items:center}
 .btn[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.gsvg{flex:1;width:100%;min-height:0;background:var(--panel);touch-action:none;cursor:grab;display:block}
-.gsvg.drag{cursor:grabbing}
-.gsvg line{stroke:var(--line);stroke-width:1.2}
-.gsvg .gn{cursor:pointer}
-.gsvg .gn circle{stroke:var(--panel);stroke-width:1.5}
-.gsvg .gn.c circle{stroke:var(--ink);stroke-width:2.5}
-.gsvg text{font:9.5px var(--ui);fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:3px;pointer-events:none}
-.gsvg .gn text{opacity:0}
-.gsvg .gn.lab text,.gsvg.all .gn text,.gsvg .gn:hover text,.gsvg .gn:focus text,.gsvg .gn.hot text{opacity:1}
-.gsvg .gn.c text{font-size:11px;font-weight:600}
-.gsvg .gn:hover text{font-weight:600}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);background:var(--bg)}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 
 /* phone app */
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box;height:100dvh;overflow:hidden}
