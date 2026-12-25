@@ -95,19 +95,22 @@ function prep(md){
   return md.replace(/!\[([^\]]*)\]\((?!images:|https?:)[^)]*\)/g,function(m,c){return "<span class=\"img\">[image"+(c?": "+esc(c):"")+" not shown]</span>"})
            .replace(/\[\[([^\]]+)\]\]/g,'<span class="ghost" title="No page yet">$1</span>');
 }
+function base(n){return n.replace(/_[\d.]+$/,"")}
 function downloads(it){
   if(it.id!=="using-ai-and-claude"||!skills.length)return "";
-  var all=skills.filter(function(s){return s.name===ALL})[0];
-  return '<section class="dl">'+(all?'<button type="button" class="btn" data-zip="'+esc(all.sha)+'" data-name="'+ALL+'">Download all</button>':"")
+  var all=skills.filter(function(s){return base(s.name)===ALL})[0];
+  return '<section class="dl">'+(all?'<button type="button" class="btn" data-zip="'+esc(all.sha)+'" data-name="'+esc(all.name)+'">Download all</button>':"")
     +'<p class="msg">'+(version?"Version "+esc(version)+". ":"")+'<span id="dlMsg" role="status"></span></p></section>';
 }
 /* skill names in the page's table become their download links */
 function linkSkills(it,body){
   if(it.id!=="using-ai-and-claude")return;
   body.querySelectorAll("td code").forEach(function(c){
-    var s=skills.filter(function(x){return x.name===c.textContent})[0];if(!s)return;
+    var s=skills.filter(function(x){return base(x.name)===c.textContent})[0];if(!s)return;
     var b=document.createElement("button");b.type="button";b.className="zip";b.dataset.zip=s.sha;b.dataset.name=s.name;
     c.replaceWith(b);b.appendChild(c);
+    var v=s.name.slice(base(s.name).length+1);
+    if(v){var n=document.createElement("span");n.className="ver";n.textContent=v;b.after(n)}
   });
 }
 function save(b){
@@ -116,7 +119,7 @@ function save(b){
     var u=URL.createObjectURL(new Blob([blob],{type:"application/zip"})),a=document.createElement("a");
     a.href=u;a.download=b.dataset.name+".zip";document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(u)},60000);
-    msg.textContent="Downloaded "+a.download+(b.dataset.name===ALL?". Unzip it and upload each skill in Claude.":". Upload it in Claude.");
+    msg.textContent="Downloaded "+a.download+(base(b.dataset.name)===ALL?". Unzip it and upload each skill in Claude.":". Upload it in Claude.");
   }).catch(function(e){msg.textContent=/^No connection/.test(e.message)?"You need to be online to download.":e.message});
 }
 function show(it){
