@@ -1,5 +1,5 @@
 (function(){
-var KIND={principles:"How we document",elements:"Elements",appendix:"Look up"};
+var KIND={principles:"How we work",elements:"Elements",appendix:"Look up"};
 var ORDER=["principles","elements","appendix"];
 var GROUPS=["Envelope","Interiors","Services","Site and signage"];
 var LOOKUP=["code-lists","glossary"];
@@ -168,7 +168,7 @@ function route(){
   var h=location.hash.slice(1),it=null;
   if(h.indexOf("g-")===0)h=h.slice(2);
   if(h)it=items.find(function(x){return hashOf(x)===h})||null;
-  if(!it&&!h&&window.matchMedia("(min-width:821px)").matches)it=items.find(function(x){return x.id==="where-information-goes"})||null;
+  if(!it&&!h&&window.matchMedia("(min-width:821px)").matches)it=items.find(function(x){return x.id==="where-things-live"})||null;
   if(it){show(it)}
   else{
     cur=null;mark();
