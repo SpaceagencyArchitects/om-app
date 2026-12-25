@@ -60,17 +60,18 @@ function folderOf(p){
 }
 function sync(status){
   if(!token())return Promise.reject(new Error("No token."));
-  var old,head,tree={},wanted=[],images={},have;
+  var old,head,tree={},wanted=[],skills=[],version="",images={},have;
   status("Checking GitHub…");
   return get("meta","snap").then(function(s){old=s;return api("/commits/"+BRANCH)}).then(function(c){
     head=c;
-    if(old&&old.v===3&&old.sha===c.sha)return {snap:old,changed:false};
+    if(old&&old.v===3&&old.sha===c.sha&&old.skills)return {snap:old,changed:false};
     return api("/git/trees/"+c.commit.tree.sha+"?recursive=1").then(function(t){
       if(t.truncated)throw new Error("The repository listing was cut short, so nothing was changed.");
       t.tree.forEach(function(e){
         if(e.type!=="blob")return;
         var p=e.path.normalize("NFC");tree[p]=e.sha;
         if(folderOf(p))wanted.push(p);
+        var z=/^skills\/([^\/]+)\.zip$/.exec(p);if(z)skills.push({name:z[1],sha:e.sha});
       });
       return op("blobs","readonly",function(o){return o.getAllKeys()});
     }).then(function(keys){
@@ -83,9 +84,13 @@ function sync(status){
       }));
     }).then(function(items){
       var imgs=Object.keys(images).map(function(p){return images[p]});
-      return download(imgs,status,"images").then(function(){
-        var snap={v:3,sha:head.sha,items:items,images:images,date:"Manual as of "+new Date(head.commit.committer.date).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})};
-        var keep=new Set(wanted.map(function(p){return tree[p]}).concat(imgs));
+      var v=tree["skills/VERSION.txt"];
+      return download(imgs.concat(v?[v]:[]),status,"images").then(function(){
+        return v?get("blobs",v).then(function(b){return b.text()}).then(function(x){version=x.trim().split(" ").pop()}):0;
+      }).then(function(){
+        skills.sort(function(a,b){return a.name.localeCompare(b.name)});
+        var snap={v:3,sha:head.sha,items:items,images:images,skills:skills,version:version,date:"Manual as of "+new Date(head.commit.committer.date).toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"})};
+        var keep=new Set(wanted.map(function(p){return tree[p]}).concat(imgs,v?[v]:[]));
         return put("meta","snap",snap).then(function(){
           return op("blobs","readwrite",function(o){o.getAllKeys().onsuccess=function(ev){ev.target.result.forEach(function(k){if(!keep.has(k))o.delete(k)})}});
         }).then(function(){return {snap:snap,changed:true}});
@@ -124,6 +129,7 @@ return {
   token:token,
   setToken:function(t){localStorage.setItem("om-token",t);if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()},
   sync:sync,
+  zip:function(sha){return api("/git/blobs/"+sha,true)},
   snapshot:function(){return get("meta","snap")},
   blob:function(key){var p=key.split(".");return get("blobs",p[0]).then(function(b){return b&&new Blob([b],{type:MIME[p[1]]})})},
   wipe:function(){

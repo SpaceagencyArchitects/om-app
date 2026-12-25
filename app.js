@@ -3,7 +3,7 @@ var KIND={principles:"How we work",elements:"Elements",appendix:"Look up"};
 var ORDER=["principles","elements","appendix"];
 var GROUPS=["Envelope","Interiors","Services","Site and signage"];
 var LOOKUP=["code-lists","glossary"];
-var items=[],byPath={},back={},fwd={},state={q:""},cur=null,listTop=0;
+var ALL="spa-skills",skills=[],version="",items=[],byPath={},back={},fwd={},state={q:""},cur=null,listTop=0;
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function hashOf(it){return it.id||"x"+it.i}
@@ -95,6 +95,30 @@ function prep(md){
   return md.replace(/!\[([^\]]*)\]\((?!images:|https?:)[^)]*\)/g,function(m,c){return "<span class=\"img\">[image"+(c?": "+esc(c):"")+" not shown]</span>"})
            .replace(/\[\[([^\]]+)\]\]/g,'<span class="ghost" title="No page yet">$1</span>');
 }
+function downloads(it){
+  if(it.id!=="using-ai-and-claude"||!skills.length)return "";
+  var all=skills.filter(function(s){return s.name===ALL})[0];
+  return '<section class="dl">'+(all?'<button type="button" class="btn" data-zip="'+esc(all.sha)+'" data-name="'+ALL+'">Download all</button>':"")
+    +'<p class="msg">'+(version?"Version "+esc(version)+". ":"")+'<span id="dlMsg" role="status"></span></p></section>';
+}
+/* skill names in the page's table become their download links */
+function linkSkills(it,body){
+  if(it.id!=="using-ai-and-claude")return;
+  body.querySelectorAll("td code").forEach(function(c){
+    var s=skills.filter(function(x){return x.name===c.textContent})[0];if(!s)return;
+    var b=document.createElement("button");b.type="button";b.className="zip";b.dataset.zip=s.sha;b.dataset.name=s.name;
+    c.replaceWith(b);b.appendChild(c);
+  });
+}
+function save(b){
+  var msg=$("dlMsg");msg.textContent="Downloading…";
+  ZK.zip(b.dataset.zip).then(function(blob){
+    var u=URL.createObjectURL(new Blob([blob],{type:"application/zip"})),a=document.createElement("a");
+    a.href=u;a.download=b.dataset.name+".zip";document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(u)},60000);
+    msg.textContent="Downloaded "+a.download+(b.dataset.name===ALL?". Unzip it and upload each skill in Claude.":". Upload it in Claude.");
+  }).catch(function(e){msg.textContent=/^No connection/.test(e.message)?"You need to be online to download.":e.message});
+}
 function show(it){
   if(!$("app").classList.contains("reading"))listTop=$("list").scrollTop;
   cur=it;
@@ -111,7 +135,7 @@ function show(it){
    +'<div class="tools">'+ibtn("reviewBtn","Copy Claude prompt",ASK)+''
    +''+ibtn("pathBtn","Share link",SHARE)+'<span class="msg" id="msg" role="status"></span></div>'
    +(it.up?'<div class="path">Updated '+esc(it.up)+'</div>':"")+'<div id="fb"></div>'
-   +'<div class="body" id="body"></div>'+pager+'<div id="links"></div></article>';
+   +'<div class="body" id="body"></div>'+downloads(it)+pager+'<div id="links"></div></article>';
   $("main").innerHTML=html;
   var body=$("body");
   urls.forEach(URL.revokeObjectURL);urls=[];
@@ -124,6 +148,7 @@ function show(it){
     ZK.blob(src.slice(7)).then(function(b){if(b){var u=URL.createObjectURL(b);urls.push(u);img.src=u}else img.alt="[image not downloaded]"});
   });
   body.appendChild(frag);
+  linkSkills(it,body);
   body.querySelectorAll("a[href]").forEach(function(a){
     var href=a.getAttribute("href");
     if(!/^(https?:|mailto:|#)/i.test(href)&&/^[a-z][a-z0-9+.-]*:/i.test(href)){a.removeAttribute("href");return}
@@ -138,6 +163,7 @@ function show(it){
     $("links").innerHTML='<section class="links"><h2>Linked from '+bl.length+'</h2><ul>'+bl.map(function(s){
       return '<li><a href="#'+hashOf(s)+'"><span class="k">'+esc(label(s))+'</span>'+esc(s.t)+'</a></li>'}).join("")+'</ul></section>';
   }
+  $("main").querySelectorAll("[data-zip]").forEach(function(b){b.onclick=function(){save(b)}});
   $("reviewBtn").onclick=function(){copy('Using the spA Office Manual (spa-manual), about the page "'+it.t+'": ')};
   $("pathBtn").onclick=function(){
     var url=location.origin+location.pathname+"#"+hashOf(it);
@@ -220,6 +246,7 @@ $("cancelBtn").onclick=function(){search(false)};
 function screen(signedIn){$("app").hidden=!signedIn;$("setup").hidden=signedIn}
 function load(snap){
   screen(true);thumbs={};
+  skills=snap.skills||[];version=snap.version||"";
   init(snap.items.slice());
   $("built").textContent=snap.date;
 }
